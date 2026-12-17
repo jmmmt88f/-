@@ -28,7 +28,7 @@ REGION_CONFIG = {
         "name": "Bangladesh",
         "lang": "bn",
         "pkg": "com.dts.freefireth",
-        "default_app_ver": "1.134.1",
+        "default_app_ver": "1.135.4",
         "ips": [
             "103.145.210.140",
             "103.191.178.178",
@@ -53,7 +53,7 @@ REGION_CONFIG = {
         "name": "Middle East",
         "lang": "ar",
         "pkg": "com.dts.freefireth",
-        "default_app_ver": "1.134.1",
+        "default_app_ver": "1.135.4",
         "ips": [
             "178.130.120.15",
             "82.167.12.33",
@@ -162,8 +162,8 @@ def resolve_region_version(sess: requests.Session, region: str) -> dict:
         "region": reg,
         "lang": lang,
         "app_version": app_version,
-        "game_version": "1.134.21",
-        "release_version": "OB55",
+        "game_version": "1.135.4",
+        "release_version": "OB56",
         "server_url": "https://loginbp.ppmainecoonghj.com/",
         "client_ip": random.choice(cfg["ips"]),
     }
