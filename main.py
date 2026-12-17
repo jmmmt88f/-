@@ -28,7 +28,7 @@ REGION_CONFIG = {
         "name": "Bangladesh",
         "lang": "bn",
         "pkg": "com.dts.freefireth",
-        "default_app_ver": "1.135.4",
+        "default_app_ver": "1.134.1",
         "ips": [
             "103.145.210.140",
             "103.191.178.178",
@@ -53,7 +53,7 @@ REGION_CONFIG = {
         "name": "Middle East",
         "lang": "ar",
         "pkg": "com.dts.freefireth",
-        "default_app_ver": "1.135.4",
+        "default_app_ver": "1.134.1",
         "ips": [
             "178.130.120.15",
             "82.167.12.33",
@@ -162,8 +162,8 @@ def resolve_region_version(sess: requests.Session, region: str) -> dict:
         "region": reg,
         "lang": lang,
         "app_version": app_version,
-        "game_version": "1.135.4",
-        "release_version": "OB56",
+        "game_version": "1.134.21",
+        "release_version": "OB55",
         "server_url": "https://loginbp.ppmainecoonghj.com/",
         "client_ip": random.choice(cfg["ips"]),
     }
@@ -293,8 +293,8 @@ def run_generator(region: str, count: int) -> list:
 
 
 # Telegram bot interface (owner only). Existing account-generation functions above are unchanged.
-BOT_TOKEN = os.environ.get("BOT_TOKEN", "9048571766:AAELA6ZQ7-VOIjWyT9nmqg75JY1Oq5py7jU").strip()
-OWNER_ID_RAW = os.environ.get("OWNER_ID", "9136922044").strip()
+BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
+OWNER_ID_RAW = os.environ.get("OWNER_ID", "").strip()
 
 def telegram_api(method: str, payload: dict = None):
     if not BOT_TOKEN:
@@ -343,11 +343,15 @@ def answer_callback(callback_id: str, text: str = ""):
     })
 
 def owner_keyboard():
+    """Main Telegram menu: use buttons instead of typing routine commands."""
     return {
         "inline_keyboard": [
+            [{"text": "🔎 فحص الحسابات وإرسال التقرير", "callback_data": "audit:check"}],
+            [{"text": "📊 الإحصائيات فقط", "callback_data": "audit:stats"}],
             [{"text": "🇧🇩 Bangladesh (BD)", "callback_data": "region:BD"}],
             [{"text": "🇮🇳 India (IND)", "callback_data": "region:IND"}],
             [{"text": "🌍 Middle East (ME)", "callback_data": "region:ME"}],
+            [{"text": "🏠 القائمة الرئيسية", "callback_data": "menu"}],
         ]
     }
 
@@ -378,6 +382,136 @@ def save_authorized_users(users: set, owner_id: int):
         json.dump(sorted(users), f, indent=2)
     os.replace(temp_file, AUTHORIZED_USERS_FILE)
 
+
+
+def load_account_records():
+    """Read locally saved account records without contacting Garena."""
+    records = []
+    sources = [
+        (GUEST_JSON_FILE, "guest_accounts.json"),
+        (os.path.join(CURRENT_DIR, "accounts.json"), "accounts.json"),
+    ]
+    for path, label in sources:
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, list):
+                for item in data:
+                    if isinstance(item, dict):
+                        row = dict(item)
+                        row["_source"] = label
+                        records.append(row)
+            elif isinstance(data, dict):
+                # Accept a single account object as well as a list.
+                row = dict(data)
+                row["_source"] = label
+                records.append(row)
+        except (OSError, json.JSONDecodeError) as err:
+            records.append({"_read_error": f"{label}: {err}"})
+    return records
+
+
+def build_account_audit():
+    """Return a local completeness report; this does not verify live account status."""
+    records = load_account_records()
+    errors = [r["_read_error"] for r in records if "_read_error" in r]
+    accounts = [r for r in records if "_read_error" not in r]
+    minimal_fields = ("uid", "password")
+    extended_fields = ("uid", "password", "nickname", "open_id", "access_token",
+                       "account_id", "jwt", "session_key", "session_iv")
+    seen = {}
+    duplicate_uids = set()
+    minimal_ok = 0
+    extended_ok = 0
+    access_token_count = 0
+    jwt_count = 0
+    details = []
+
+    for acc in accounts:
+        uid = str(acc.get("uid") or "").strip()
+        if uid:
+            if uid in seen:
+                duplicate_uids.add(uid)
+            else:
+                seen[uid] = 1
+        if all(acc.get(k) not in (None, "") for k in minimal_fields):
+            minimal_ok += 1
+        missing = [k for k in extended_fields if acc.get(k) in (None, "")]
+        if not missing:
+            extended_ok += 1
+        if acc.get("access_token"):
+            access_token_count += 1
+        if acc.get("jwt"):
+            jwt_count += 1
+        # Never include passwords, access tokens, JWTs, or session keys in reports.
+        details.append({
+            "uid": uid or "(missing UID)",
+            "nickname": str(acc.get("nickname") or "—"),
+            "region": str(acc.get("region") or "—"),
+            "source": str(acc.get("_source") or "—"),
+            "status": "complete" if not missing else "incomplete",
+            "missing": missing,
+        })
+
+    summary = {
+        "total": len(accounts),
+        "minimal_complete": minimal_ok,
+        "full_complete": extended_ok,
+        "incomplete": len(accounts) - extended_ok,
+        "duplicate_uid_count": len(duplicate_uids),
+        "with_access_token": access_token_count,
+        "with_jwt": jwt_count,
+        "errors": errors,
+        "details": details,
+    }
+    return summary
+
+
+def create_audit_report_files(audit):
+    """Create a text report without exposing credentials or session secrets."""
+    txt_path = os.path.join(CURRENT_DIR, "account_audit_report.txt")
+    lines = [
+        "RA7 TOP - LOCAL ACCOUNT AUDIT",
+        "This report checks saved fields only; it does NOT prove accounts are active.",
+        "",
+        f"Total records: {audit['total']}",
+        f"UID + password present: {audit['minimal_complete']}",
+        f"All expected fields present: {audit['full_complete']}",
+        f"Incomplete records: {audit['incomplete']}",
+        f"Duplicate UIDs: {audit['duplicate_uid_count']}",
+        f"Records with access_token field: {audit['with_access_token']}",
+        f"Records with jwt field: {audit['with_jwt']}",
+        "",
+        "ACCOUNT DETAILS",
+    ]
+    for item in audit["details"]:
+        missing = ", ".join(item["missing"]) if item["missing"] else "none"
+        lines.append(
+            f"UID: {item['uid']} | Nickname: {item['nickname']} | Region: {item['region']} "
+            f"| Source: {item['source']} | Status: {item['status']} | Missing: {missing}"
+        )
+    if audit["errors"]:
+        lines.extend(["", "FILE ERRORS", *audit["errors"]])
+    with open(txt_path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines))
+    return txt_path
+
+
+def format_audit_summary(audit):
+    return (
+        "🔎 تقرير فحص الحسابات المحلي\n\n"
+        f"📦 إجمالي السجلات: {audit['total']}\n"
+        f"✅ UID وكلمة مرور موجودان: {audit['minimal_complete']}\n"
+        f"🟢 جميع الحقول المطلوبة موجودة: {audit['full_complete']}\n"
+        f"⚠️ سجلات ناقصة: {audit['incomplete']}\n"
+        f"♻️ UID مكرر: {audit['duplicate_uid_count']}\n"
+        f"🔑 تحتوي على access_token: {audit['with_access_token']}\n"
+        f"🪪 تحتوي على JWT: {audit['with_jwt']}\n\n"
+        "ملاحظة: هذا فحص للبيانات المحفوظة فقط، ولا يؤكد أن الحسابات نشطة أو أن الرموز ما زالت صالحة."
+        + ("\n\n⚠️ أخطاء قراءة: " + str(len(audit['errors'])) if audit['errors'] else "")
+    )
 
 def run_telegram_bot():
     if not BOT_TOKEN:
@@ -413,6 +547,27 @@ def run_telegram_bot():
                         continue
 
                     data = callback.get("data", "")
+                    if data == "cancel":
+                        waiting_for_count.pop(callback_user_id, None)
+                        answer_callback(callback["id"], "تم الإلغاء")
+                        send_message(callback_chat_id, "تم إلغاء العملية.", owner_keyboard())
+                        continue
+                    if data == "menu":
+                        answer_callback(callback["id"], "القائمة الرئيسية")
+                        send_message(callback_chat_id, "🏠 القائمة الرئيسية\nاختر العملية من الأزرار:", owner_keyboard())
+                        continue
+                    if data in ("audit:check", "audit:stats"):
+                        try:
+                            audit = build_account_audit()
+                            send_message(callback_chat_id, format_audit_summary(audit), owner_keyboard())
+                            if data == "audit:check":
+                                report_path = create_audit_report_files(audit)
+                                send_document(callback_chat_id, report_path)
+                            answer_callback(callback["id"], "اكتمل الفحص")
+                        except Exception as audit_err:
+                            answer_callback(callback["id"], "تعذر إكمال الفحص")
+                            send_message(callback_chat_id, f"❌ تعذر فحص الملفات المحلية: {str(audit_err)[:1000]}", owner_keyboard())
+                        continue
                     if data.startswith("region:"):
                         region = data.split(":", 1)[1]
                         if region not in REGION_CONFIG:
@@ -422,7 +577,8 @@ def run_telegram_bot():
                         answer_callback(callback["id"], "تم اختيار المنطقة.")
                         send_message(
                             callback_chat_id,
-                            f"✅ المنطقة: {region}\nأرسل عدد الحسابات المطلوب إنشاؤها:"
+                            f"✅ المنطقة: {region}\nأرسل عدد الحسابات المطلوب إنشاؤها:",
+                            {"inline_keyboard": [[{"text": "❌ إلغاء", "callback_data": "cancel"}], [{"text": "🏠 القائمة الرئيسية", "callback_data": "menu"}]]}
                         )
                     continue
 
@@ -484,10 +640,20 @@ def run_telegram_bot():
                     send_message(chat_id, "👥 المستخدمون المصرح لهم:\\n" + user_list)
                     continue
 
+                if text in ("/check", "/stats"):
+                    try:
+                        audit = build_account_audit()
+                        send_message(chat_id, format_audit_summary(audit))
+                        report_path = create_audit_report_files(audit)
+                        send_document(chat_id, report_path)
+                    except Exception as audit_err:
+                        send_message(chat_id, f"❌ تعذر فحص الملفات المحلية: {str(audit_err)[:1000]}")
+                    continue
+
                 if text in ("/start", "/menu"):
                     send_message(
                         chat_id,
-                        "مرحباً بك.\nاختر المنطقة:",
+                        "👋 مرحباً بك في RA7 TOP\nاختر العملية من الأزرار:",
                         owner_keyboard()
                     )
                     continue
@@ -536,7 +702,7 @@ def run_telegram_bot():
                         send_message(chat_id, f"❌ حدث خطأ أثناء التنفيذ:\n{str(err)[:3000]}")
                     continue
 
-                send_message(chat_id, "استخدم /start لبدء العملية أو /cancel للإلغاء.")
+                send_message(chat_id, "استخدم الأزرار الموجودة في القائمة. اضغط /start إذا أردت إظهارها من جديد.", owner_keyboard())
 
         except requests.RequestException as err:
             print(f"Telegram connection error: {err}")
