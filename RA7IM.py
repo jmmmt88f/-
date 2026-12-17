@@ -89,38 +89,38 @@ def clear_term():
 
 def print_header():
     clear_term()
-    print(f"  {BOLD}{CYAN}╭{'─' * BOX_W}╮{RESET}")
+    print(f"  {BOLD}{CYAN}â­{'â' * BOX_W}â®{RESET}")
     title = "ZX jihad"
     left_p = (BOX_W - len(title)) // 2
     right_p = BOX_W - len(title) - left_p
-    print(f"  {BOLD}{CYAN}│{' ' * left_p}{WHITE}{title}{CYAN}{' ' * right_p}│{RESET}")
+    print(f"  {BOLD}{CYAN}â{' ' * left_p}{WHITE}{title}{CYAN}{' ' * right_p}â{RESET}")
     sub = "GUEST ACCOUNT GENERATOR"
     s_left = (BOX_W - len(sub)) // 2
     s_right = BOX_W - len(sub) - s_left
-    print(f"  {CYAN}│{DIM}{' ' * s_left}{sub}{RESET}{CYAN}{' ' * s_right}│{RESET}")
-    print(f"  {BOLD}{CYAN}╰{'─' * BOX_W}╯{RESET}\n")
+    print(f"  {CYAN}â{DIM}{' ' * s_left}{sub}{RESET}{CYAN}{' ' * s_right}â{RESET}")
+    print(f"  {BOLD}{CYAN}â°{'â' * BOX_W}â¯{RESET}\n")
 
 
 def render_panel(section: str, rows: list, accent: str = CYAN):
-    print(f"  {accent}┌─ {BOLD}{WHITE}{section}{RESET}{accent} {'─' * max(1, BOX_W - len(section) - 4)}┐{RESET}")
+    print(f"  {accent}ââ {BOLD}{WHITE}{section}{RESET}{accent} {'â' * max(1, BOX_W - len(section) - 4)}â{RESET}")
     for label, val, val_col in rows:
         line_plain = f" {label} : {val}" if label else f" {val}"
         pad = max(0, BOX_W - len(line_plain))
         if label:
-            print(f"  {accent}│ {DIM}{label:<10}{RESET}{accent}: {val_col}{val}{RESET}{' ' * pad}│{RESET}")
+            print(f"  {accent}â {DIM}{label:<10}{RESET}{accent}: {val_col}{val}{RESET}{' ' * pad}â{RESET}")
         else:
-            print(f"  {accent}│ {val_col}{val}{RESET}{' ' * pad}│{RESET}")
-    print(f"  {accent}└{'─' * BOX_W}┘{RESET}")
+            print(f"  {accent}â {val_col}{val}{RESET}{' ' * pad}â{RESET}")
+    print(f"  {accent}â{'â' * BOX_W}â{RESET}")
 
 
 def render_bar(region: str, current: int, total: int, uid: str = "", ok: bool = True):
     bar_w = 18
     done = int(bar_w * current / total) if total > 0 else 0
-    meter = f"{GREEN}{'▰' * done}{DIM}{'▱' * (bar_w - done)}{RESET}"
+    meter = f"{GREEN}{'â°' * done}{DIM}{'â±' * (bar_w - done)}{RESET}"
     pct = int(100 * current / total) if total > 0 else 0
     now_s = datetime.now().strftime("%H:%M:%S")
     badge = f"{GREEN}OK{RESET}" if ok else f"{RED}ERR{RESET}"
-    uid_s = f" {DIM}│{RESET} {WHITE}{uid}{RESET}" if uid else ""
+    uid_s = f" {DIM}â{RESET} {WHITE}{uid}{RESET}" if uid else ""
     print(f"  {DIM}{now_s}{RESET} {BOLD}{CYAN}[{region}]{RESET} {meter} {YELLOW}{pct:>3}%{RESET} ({current}/{total}) {badge}{uid_s}", flush=True)
 
 
@@ -290,52 +290,157 @@ def run_generator(region: str, count: int) -> list:
     return created
 
 
-def main():
-    print_header()
-    render_panel("REGION", [
-        ("", "[1] Bangladesh  (BD)", GREEN),
-        ("", "[2] India       (IND)", MAGENTA),
-        ("", "[3] Middle East (ME)", YELLOW),
-    ], accent=CYAN)
-    while True:
-        opt = input(f"\n  {BOLD}{CYAN}▸ Select (1/2/3): {RESET}").strip()
-        if opt == "1":
-            region = "BD"
-            break
-        if opt == "2":
-            region = "IND"
-            break
-        if opt == "3":
-            region = "ME"
-            break
-        print(f"  {RED}▸ Invalid option. Choose 1, 2, or 3.{RESET}")
 
-    print()
-    render_panel(f"SETUP · {region}", [
-        ("", "Enter how many accounts to generate", WHITE),
-    ], accent=BLUE)
-    while True:
-        raw_count = input(f"\n  {BOLD}{YELLOW}▸ How many accounts: {RESET}").strip()
-        if raw_count.isdigit() and int(raw_count) > 0:
-            count = int(raw_count)
-            break
-        print(f"  {RED}▸ Enter a number greater than 0.{RESET}")
+# Telegram bot interface (owner only). Existing account-generation functions above are unchanged.
+BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
+OWNER_ID_RAW = os.environ.get("OWNER_ID", "").strip()
 
-    t0 = time.time()
-    done_list = run_generator(region=region, count=count)
-    elapsed = time.time() - t0
-    print()
-    render_panel("ZX jihad", [
-        ("Region", region, CYAN),
-        ("Created", f"{len(done_list)} / {count}", GREEN),
-        ("Elapsed", f"{elapsed:.1f}s", YELLOW),
-        ("Saved", "guest_accounts.json & .txt", WHITE),
-    ], accent=GREEN)
+def telegram_api(method: str, payload: dict = None):
+    if not BOT_TOKEN:
+        raise RuntimeError("BOT_TOKEN environment variable is missing")
+    response = requests.post(
+        f"https://api.telegram.org/bot{BOT_TOKEN}/{method}",
+        json=payload or {},
+        timeout=40,
+    )
+    response.raise_for_status()
+    result = response.json()
+    if not result.get("ok"):
+        raise RuntimeError(str(result))
+    return result.get("result")
+
+def send_message(chat_id: int, text: str, reply_markup: dict = None):
+    payload = {"chat_id": chat_id, "text": text}
+    if reply_markup:
+        payload["reply_markup"] = reply_markup
+    return telegram_api("sendMessage", payload)
+
+def answer_callback(callback_id: str, text: str = ""):
+    return telegram_api("answerCallbackQuery", {
+        "callback_query_id": callback_id,
+        "text": text,
+    })
+
+def owner_keyboard():
+    return {
+        "inline_keyboard": [
+            [{"text": "ð§ð© Bangladesh (BD)", "callback_data": "region:BD"}],
+            [{"text": "ð®ð³ India (IND)", "callback_data": "region:IND"}],
+            [{"text": "ð Middle East (ME)", "callback_data": "region:ME"}],
+        ]
+    }
+
+def run_telegram_bot():
+    if not BOT_TOKEN:
+        raise RuntimeError("Set BOT_TOKEN environment variable.")
+    if not OWNER_ID_RAW.isdigit():
+        raise RuntimeError("Set OWNER_ID to the numeric Telegram owner ID.")
+    owner_id = int(OWNER_ID_RAW)
+
+    print("Telegram bot started. Owner-only access is enabled.")
+    offset = None
+    waiting_for_count = {}
+
+    while True:
+        try:
+            params = {"timeout": 30}
+            if offset is not None:
+                params["offset"] = offset
+            updates = telegram_api("getUpdates", params)
+
+            for update in updates:
+                offset = update["update_id"] + 1
+
+                message = update.get("message")
+                callback = update.get("callback_query")
+
+                if callback:
+                    callback_user_id = callback.get("from", {}).get("id")
+                    callback_chat_id = callback.get("message", {}).get("chat", {}).get("id")
+                    if callback_user_id != owner_id:
+                        answer_callback(callback["id"], "ØºÙØ± ÙØµØ±Ø­ ÙÙ Ø¨Ø§Ø³ØªØ®Ø¯Ø§Ù ÙØ°Ø§ Ø§ÙØ¨ÙØª.")
+                        continue
+
+                    data = callback.get("data", "")
+                    if data.startswith("region:"):
+                        region = data.split(":", 1)[1]
+                        if region not in REGION_CONFIG:
+                            answer_callback(callback["id"], "Ø§Ø®ØªÙØ§Ø± ØºÙØ± ØµØ§ÙØ­.")
+                            continue
+                        waiting_for_count[owner_id] = region
+                        answer_callback(callback["id"], "ØªÙ Ø§Ø®ØªÙØ§Ø± Ø§ÙÙÙØ·ÙØ©.")
+                        send_message(
+                            callback_chat_id,
+                            f"â Ø§ÙÙÙØ·ÙØ©: {region}\nØ£Ø±Ø³Ù Ø¹Ø¯Ø¯ Ø§ÙØ­Ø³Ø§Ø¨Ø§Øª Ø§ÙÙØ·ÙÙØ¨ Ø¥ÙØ´Ø§Ø¤ÙØ§:"
+                        )
+                    continue
+
+                if not message:
+                    continue
+
+                user_id = message.get("from", {}).get("id")
+                chat_id = message.get("chat", {}).get("id")
+                text = (message.get("text") or "").strip()
+
+                # Reject every non-owner before processing any command or input.
+                if user_id != owner_id:
+                    send_message(chat_id, "â ÙØ°Ø§ Ø§ÙØ¨ÙØª Ø®Ø§Øµ Ø¨Ø§ÙÙØ§ÙÙ ÙÙØ·.")
+                    continue
+
+                if text in ("/start", "/menu"):
+                    send_message(
+                        chat_id,
+                        "ÙØ±Ø­Ø¨Ø§Ù Ø¨Ù.\nØ§Ø®ØªØ± Ø§ÙÙÙØ·ÙØ©:",
+                        owner_keyboard()
+                    )
+                    continue
+
+                if text == "/cancel":
+                    waiting_for_count.pop(owner_id, None)
+                    send_message(chat_id, "ØªÙ Ø¥ÙØºØ§Ø¡ Ø§ÙØ¹ÙÙÙØ©.")
+                    continue
+
+                if owner_id in waiting_for_count:
+                    if not text.isdigit() or int(text) <= 0:
+                        send_message(chat_id, "Ø£Ø±Ø³Ù Ø±ÙÙØ§Ù ØµØ­ÙØ­Ø§Ù Ø£ÙØ¨Ø± ÙÙ ØµÙØ±Ø Ø£Ù /cancel ÙÙØ¥ÙØºØ§Ø¡.")
+                        continue
+
+                    region = waiting_for_count.pop(owner_id)
+                    count = int(text)
+                    send_message(
+                        chat_id,
+                        f"â³ Ø¨Ø¯Ø£Øª Ø§ÙØ¹ÙÙÙØ©.\nØ§ÙÙÙØ·ÙØ©: {region}\nØ§ÙØ¹Ø¯Ø¯ Ø§ÙÙØ·ÙÙØ¨: {count}\n"
+                        "ÙØ¯ ÙØ³ØªØºØ±Ù Ø§ÙØªÙÙÙØ° Ø¨Ø¹Ø¶ Ø§ÙÙÙØª."
+                    )
+
+                    started_at = time.time()
+                    try:
+                        created = run_generator(region=region, count=count)
+                        elapsed = time.time() - started_at
+                        send_message(
+                            chat_id,
+                            "â Ø§ÙØªÙØª Ø§ÙØ¹ÙÙÙØ©.\n"
+                            f"ð Ø§ÙÙÙØ·ÙØ©: {region}\n"
+                            f"ð¤ Ø§ÙØ­Ø³Ø§Ø¨Ø§Øª Ø§ÙÙÙØ´Ø£Ø©: {len(created)} / {count}\n"
+                            f"â± Ø§ÙÙÙØª: {elapsed:.1f} Ø«Ø§ÙÙØ©\n"
+                            "ð¾ Ø§ÙØ­ÙØ¸: guest_accounts.json Ù guest_accounts.txt"
+                        )
+                    except Exception as err:
+                        send_message(chat_id, f"â Ø­Ø¯Ø« Ø®Ø·Ø£ Ø£Ø«ÙØ§Ø¡ Ø§ÙØªÙÙÙØ°:\n{str(err)[:3000]}")
+                    continue
+
+                send_message(chat_id, "Ø§Ø³ØªØ®Ø¯Ù /start ÙØ¨Ø¯Ø¡ Ø§ÙØ¹ÙÙÙØ© Ø£Ù /cancel ÙÙØ¥ÙØºØ§Ø¡.")
+
+        except requests.RequestException as err:
+            print(f"Telegram connection error: {err}")
+            time.sleep(5)
+        except Exception as err:
+            print(f"Bot error: {err}")
+            time.sleep(3)
 
 
 if __name__ == "__main__":
     try:
-        main()
+        run_telegram_bot()
     except KeyboardInterrupt:
-        print(f"\n  {YELLOW}▸ Stopped.{RESET}")
-        sys.exit(0)
+        print("\nBot stopped.")
