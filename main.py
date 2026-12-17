@@ -53,7 +53,7 @@ REGION_CONFIG = {
         "name": "Middle East",
         "lang": "ar",
         "pkg": "com.dts.freefireth",
-        "default_app_ver": "1.134.1",
+        "default_app_ver": "1.135.4",
         "ips": [
             "178.130.120.15",
             "82.167.12.33",
@@ -162,7 +162,7 @@ def resolve_region_version(sess: requests.Session, region: str) -> dict:
         "region": reg,
         "lang": lang,
         "app_version": app_version,
-        "game_version": "1.134.21",
+        "game_version": "1.135.4",
         "release_version": "OB55",
         "server_url": "https://loginbp.ppmainecoonghj.com/",
         "client_ip": random.choice(cfg["ips"]),
@@ -293,8 +293,8 @@ def run_generator(region: str, count: int) -> list:
 
 
 # Telegram bot interface (owner only). Existing account-generation functions above are unchanged.
-BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
-OWNER_ID_RAW = os.environ.get("OWNER_ID", "").strip()
+BOT_TOKEN = os.environ.get("BOT_TOKEN", "9048571766:AAELA6ZQ7-VOIjWyT9nmqg75JY1Oq5py7jU").strip()
+OWNER_ID_RAW = os.environ.get("OWNER_ID", "9136922044").strip()
 
 def telegram_api(method: str, payload: dict = None):
     if not BOT_TOKEN:
