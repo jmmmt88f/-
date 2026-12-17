@@ -89,38 +89,38 @@ def clear_term():
 
 def print_header():
     clear_term()
-    print(f"  {BOLD}{CYAN}â­{'â' * BOX_W}â®{RESET}")
+    print(f"  {BOLD}{CYAN}╭{'─' * BOX_W}╮{RESET}")
     title = "ZX jihad"
     left_p = (BOX_W - len(title)) // 2
     right_p = BOX_W - len(title) - left_p
-    print(f"  {BOLD}{CYAN}â{' ' * left_p}{WHITE}{title}{CYAN}{' ' * right_p}â{RESET}")
+    print(f"  {BOLD}{CYAN}│{' ' * left_p}{WHITE}{title}{CYAN}{' ' * right_p}│{RESET}")
     sub = "GUEST ACCOUNT GENERATOR"
     s_left = (BOX_W - len(sub)) // 2
     s_right = BOX_W - len(sub) - s_left
-    print(f"  {CYAN}â{DIM}{' ' * s_left}{sub}{RESET}{CYAN}{' ' * s_right}â{RESET}")
-    print(f"  {BOLD}{CYAN}â°{'â' * BOX_W}â¯{RESET}\n")
+    print(f"  {CYAN}│{DIM}{' ' * s_left}{sub}{RESET}{CYAN}{' ' * s_right}│{RESET}")
+    print(f"  {BOLD}{CYAN}╰{'─' * BOX_W}╯{RESET}\n")
 
 
 def render_panel(section: str, rows: list, accent: str = CYAN):
-    print(f"  {accent}ââ {BOLD}{WHITE}{section}{RESET}{accent} {'â' * max(1, BOX_W - len(section) - 4)}â{RESET}")
+    print(f"  {accent}┌─ {BOLD}{WHITE}{section}{RESET}{accent} {'─' * max(1, BOX_W - len(section) - 4)}┐{RESET}")
     for label, val, val_col in rows:
         line_plain = f" {label} : {val}" if label else f" {val}"
         pad = max(0, BOX_W - len(line_plain))
         if label:
-            print(f"  {accent}â {DIM}{label:<10}{RESET}{accent}: {val_col}{val}{RESET}{' ' * pad}â{RESET}")
+            print(f"  {accent}│ {DIM}{label:<10}{RESET}{accent}: {val_col}{val}{RESET}{' ' * pad}│{RESET}")
         else:
-            print(f"  {accent}â {val_col}{val}{RESET}{' ' * pad}â{RESET}")
-    print(f"  {accent}â{'â' * BOX_W}â{RESET}")
+            print(f"  {accent}│ {val_col}{val}{RESET}{' ' * pad}│{RESET}")
+    print(f"  {accent}└{'─' * BOX_W}┘{RESET}")
 
 
 def render_bar(region: str, current: int, total: int, uid: str = "", ok: bool = True):
     bar_w = 18
     done = int(bar_w * current / total) if total > 0 else 0
-    meter = f"{GREEN}{'â°' * done}{DIM}{'â±' * (bar_w - done)}{RESET}"
+    meter = f"{GREEN}{'▰' * done}{DIM}{'▱' * (bar_w - done)}{RESET}"
     pct = int(100 * current / total) if total > 0 else 0
     now_s = datetime.now().strftime("%H:%M:%S")
     badge = f"{GREEN}OK{RESET}" if ok else f"{RED}ERR{RESET}"
-    uid_s = f" {DIM}â{RESET} {WHITE}{uid}{RESET}" if uid else ""
+    uid_s = f" {DIM}│{RESET} {WHITE}{uid}{RESET}" if uid else ""
     print(f"  {DIM}{now_s}{RESET} {BOLD}{CYAN}[{region}]{RESET} {meter} {YELLOW}{pct:>3}%{RESET} ({current}/{total}) {badge}{uid_s}", flush=True)
 
 
@@ -298,9 +298,12 @@ OWNER_ID_RAW = os.environ.get("OWNER_ID", "9136922044").strip()
 def telegram_api(method: str, payload: dict = None):
     if not BOT_TOKEN:
         raise RuntimeError("BOT_TOKEN environment variable is missing")
+    # Send JSON as explicit UTF-8 bytes so Arabic and emoji are preserved.
+    body = json.dumps(payload or {}, ensure_ascii=False).encode("utf-8")
     response = requests.post(
         f"https://api.telegram.org/bot{BOT_TOKEN}/{method}",
-        json=payload or {},
+        data=body,
+        headers={"Content-Type": "application/json; charset=utf-8"},
         timeout=40,
     )
     response.raise_for_status()
@@ -315,6 +318,23 @@ def send_message(chat_id: int, text: str, reply_markup: dict = None):
         payload["reply_markup"] = reply_markup
     return telegram_api("sendMessage", payload)
 
+def send_document(chat_id: int, file_path: str):
+    """Send a generated output file to the owner through Telegram."""
+    if not BOT_TOKEN:
+        raise RuntimeError("BOT_TOKEN environment variable is missing")
+    with open(file_path, "rb") as document:
+        response = requests.post(
+            f"https://api.telegram.org/bot{BOT_TOKEN}/sendDocument",
+            data={"chat_id": str(chat_id)},
+            files={"document": (os.path.basename(file_path), document)},
+            timeout=60,
+        )
+    response.raise_for_status()
+    result = response.json()
+    if not result.get("ok"):
+        raise RuntimeError(str(result))
+    return result.get("result")
+
 def answer_callback(callback_id: str, text: str = ""):
     return telegram_api("answerCallbackQuery", {
         "callback_query_id": callback_id,
@@ -324,9 +344,9 @@ def answer_callback(callback_id: str, text: str = ""):
 def owner_keyboard():
     return {
         "inline_keyboard": [
-            [{"text": "ð§ð© Bangladesh (BD)", "callback_data": "region:BD"}],
-            [{"text": "ð®ð³ India (IND)", "callback_data": "region:IND"}],
-            [{"text": "ð Middle East (ME)", "callback_data": "region:ME"}],
+            [{"text": "🇧🇩 Bangladesh (BD)", "callback_data": "region:BD"}],
+            [{"text": "🇮🇳 India (IND)", "callback_data": "region:IND"}],
+            [{"text": "🌍 Middle East (ME)", "callback_data": "region:ME"}],
         ]
     }
 
@@ -358,20 +378,20 @@ def run_telegram_bot():
                     callback_user_id = callback.get("from", {}).get("id")
                     callback_chat_id = callback.get("message", {}).get("chat", {}).get("id")
                     if callback_user_id != owner_id:
-                        answer_callback(callback["id"], "ØºÙØ± ÙØµØ±Ø­ ÙÙ Ø¨Ø§Ø³ØªØ®Ø¯Ø§Ù ÙØ°Ø§ Ø§ÙØ¨ÙØª.")
+                        answer_callback(callback["id"], "غير مصرح لك باستخدام هذا البوت.")
                         continue
 
                     data = callback.get("data", "")
                     if data.startswith("region:"):
                         region = data.split(":", 1)[1]
                         if region not in REGION_CONFIG:
-                            answer_callback(callback["id"], "Ø§Ø®ØªÙØ§Ø± ØºÙØ± ØµØ§ÙØ­.")
+                            answer_callback(callback["id"], "اختيار غير صالح.")
                             continue
                         waiting_for_count[owner_id] = region
-                        answer_callback(callback["id"], "ØªÙ Ø§Ø®ØªÙØ§Ø± Ø§ÙÙÙØ·ÙØ©.")
+                        answer_callback(callback["id"], "تم اختيار المنطقة.")
                         send_message(
                             callback_chat_id,
-                            f"â Ø§ÙÙÙØ·ÙØ©: {region}\nØ£Ø±Ø³Ù Ø¹Ø¯Ø¯ Ø§ÙØ­Ø³Ø§Ø¨Ø§Øª Ø§ÙÙØ·ÙÙØ¨ Ø¥ÙØ´Ø§Ø¤ÙØ§:"
+                            f"✅ المنطقة: {region}\nأرسل عدد الحسابات المطلوب إنشاؤها:"
                         )
                     continue
 
@@ -384,33 +404,33 @@ def run_telegram_bot():
 
                 # Reject every non-owner before processing any command or input.
                 if user_id != owner_id:
-                    send_message(chat_id, "â ÙØ°Ø§ Ø§ÙØ¨ÙØª Ø®Ø§Øµ Ø¨Ø§ÙÙØ§ÙÙ ÙÙØ·.")
+                    send_message(chat_id, "⛔ هذا البوت خاص بالمالك فقط.")
                     continue
 
                 if text in ("/start", "/menu"):
                     send_message(
                         chat_id,
-                        "ÙØ±Ø­Ø¨Ø§Ù Ø¨Ù.\nØ§Ø®ØªØ± Ø§ÙÙÙØ·ÙØ©:",
+                        "مرحباً بك.\nاختر المنطقة:",
                         owner_keyboard()
                     )
                     continue
 
                 if text == "/cancel":
                     waiting_for_count.pop(owner_id, None)
-                    send_message(chat_id, "ØªÙ Ø¥ÙØºØ§Ø¡ Ø§ÙØ¹ÙÙÙØ©.")
+                    send_message(chat_id, "تم إلغاء العملية.")
                     continue
 
                 if owner_id in waiting_for_count:
                     if not text.isdigit() or int(text) <= 0:
-                        send_message(chat_id, "Ø£Ø±Ø³Ù Ø±ÙÙØ§Ù ØµØ­ÙØ­Ø§Ù Ø£ÙØ¨Ø± ÙÙ ØµÙØ±Ø Ø£Ù /cancel ÙÙØ¥ÙØºØ§Ø¡.")
+                        send_message(chat_id, "أرسل رقماً صحيحاً أكبر من صفر، أو /cancel للإلغاء.")
                         continue
 
                     region = waiting_for_count.pop(owner_id)
                     count = int(text)
                     send_message(
                         chat_id,
-                        f"â³ Ø¨Ø¯Ø£Øª Ø§ÙØ¹ÙÙÙØ©.\nØ§ÙÙÙØ·ÙØ©: {region}\nØ§ÙØ¹Ø¯Ø¯ Ø§ÙÙØ·ÙÙØ¨: {count}\n"
-                        "ÙØ¯ ÙØ³ØªØºØ±Ù Ø§ÙØªÙÙÙØ° Ø¨Ø¹Ø¶ Ø§ÙÙÙØª."
+                        f"⏳ بدأت العملية.\nالمنطقة: {region}\nالعدد المطلوب: {count}\n"
+                        "قد يستغرق التنفيذ بعض الوقت."
                     )
 
                     started_at = time.time()
@@ -419,17 +439,27 @@ def run_telegram_bot():
                         elapsed = time.time() - started_at
                         send_message(
                             chat_id,
-                            "â Ø§ÙØªÙØª Ø§ÙØ¹ÙÙÙØ©.\n"
-                            f"ð Ø§ÙÙÙØ·ÙØ©: {region}\n"
-                            f"ð¤ Ø§ÙØ­Ø³Ø§Ø¨Ø§Øª Ø§ÙÙÙØ´Ø£Ø©: {len(created)} / {count}\n"
-                            f"â± Ø§ÙÙÙØª: {elapsed:.1f} Ø«Ø§ÙÙØ©\n"
-                            "ð¾ Ø§ÙØ­ÙØ¸: guest_accounts.json Ù guest_accounts.txt"
+                            "✅ انتهت العملية.\n"
+                            f"🌍 المنطقة: {region}\n"
+                            f"👤 الحسابات المنشأة: {len(created)} / {count}\n"
+                            f"⏱ الوقت: {elapsed:.1f} ثانية\n"
+                            "💾 الحفظ: guest_accounts.json و guest_accounts.txt"
                         )
+                        # Send both saved result files to the owner in Telegram.
+                        for output_file in (GUEST_TXT_FILE, GUEST_JSON_FILE):
+                            if os.path.isfile(output_file):
+                                try:
+                                    send_document(chat_id, output_file)
+                                except Exception as file_err:
+                                    send_message(
+                                        chat_id,
+                                        f"⚠️ تعذر إرسال الملف {os.path.basename(output_file)}: {str(file_err)[:500]}"
+                                    )
                     except Exception as err:
-                        send_message(chat_id, f"â Ø­Ø¯Ø« Ø®Ø·Ø£ Ø£Ø«ÙØ§Ø¡ Ø§ÙØªÙÙÙØ°:\n{str(err)[:3000]}")
+                        send_message(chat_id, f"❌ حدث خطأ أثناء التنفيذ:\n{str(err)[:3000]}")
                     continue
 
-                send_message(chat_id, "Ø§Ø³ØªØ®Ø¯Ù /start ÙØ¨Ø¯Ø¡ Ø§ÙØ¹ÙÙÙØ© Ø£Ù /cancel ÙÙØ¥ÙØºØ§Ø¡.")
+                send_message(chat_id, "استخدم /start لبدء العملية أو /cancel للإلغاء.")
 
         except requests.RequestException as err:
             print(f"Telegram connection error: {err}")
