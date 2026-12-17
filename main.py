@@ -16,6 +16,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 GUEST_JSON_FILE = os.path.join(CURRENT_DIR, "guest_accounts.json")
 GUEST_TXT_FILE = os.path.join(CURRENT_DIR, "guest_accounts.txt")
+AUTHORIZED_USERS_FILE = os.path.join(CURRENT_DIR, "authorized_users.json")
 
 APP_ID = 100067
 CLIENT_SECRET = "2ee44819e9b4598845141067b281621874d0d5d7af9d8f7e00c1e54715b7d1e3"
@@ -90,7 +91,7 @@ def clear_term():
 def print_header():
     clear_term()
     print(f"  {BOLD}{CYAN}╭{'─' * BOX_W}╮{RESET}")
-    title = "ZX jihad"
+    title = "RA7 TOP"
     left_p = (BOX_W - len(title)) // 2
     right_p = BOX_W - len(title) - left_p
     print(f"  {BOLD}{CYAN}│{' ' * left_p}{WHITE}{title}{CYAN}{' ' * right_p}│{RESET}")
@@ -128,7 +129,7 @@ def build_password(region: str) -> str:
     pool = string.ascii_uppercase + string.digits
     p1 = "".join(random.choice(pool) for _ in range(5))
     p2 = "".join(random.choice(pool) for _ in range(5))
-    return f"ZX_{region}_{p1}_{p2}"
+    return f"RA7-TOP_{region}_{p1}_{p2}"
 
 
 def create_signature(body: str) -> str:
@@ -350,6 +351,34 @@ def owner_keyboard():
         ]
     }
 
+def load_authorized_users(owner_id: int) -> set:
+    """Load allowed Telegram IDs; the owner is always authorized."""
+    users = {owner_id}
+    if os.path.isfile(AUTHORIZED_USERS_FILE):
+        try:
+            with open(AUTHORIZED_USERS_FILE, "r", encoding="utf-8") as f:
+                saved = json.load(f)
+            if isinstance(saved, list):
+                for item in saved:
+                    try:
+                        users.add(int(item))
+                    except (TypeError, ValueError):
+                        continue
+        except (OSError, json.JSONDecodeError):
+            pass
+    return users
+
+
+def save_authorized_users(users: set, owner_id: int):
+    """Persist authorized IDs without ever removing the owner."""
+    users = {int(user_id) for user_id in users}
+    users.add(owner_id)
+    temp_file = AUTHORIZED_USERS_FILE + ".tmp"
+    with open(temp_file, "w", encoding="utf-8") as f:
+        json.dump(sorted(users), f, indent=2)
+    os.replace(temp_file, AUTHORIZED_USERS_FILE)
+
+
 def run_telegram_bot():
     if not BOT_TOKEN:
         raise RuntimeError("Set BOT_TOKEN environment variable.")
@@ -360,6 +389,8 @@ def run_telegram_bot():
     print("Telegram bot started. Owner-only access is enabled.")
     offset = None
     waiting_for_count = {}
+    authorized_users = load_authorized_users(owner_id)
+    save_authorized_users(authorized_users, owner_id)
 
     while True:
         try:
@@ -377,7 +408,7 @@ def run_telegram_bot():
                 if callback:
                     callback_user_id = callback.get("from", {}).get("id")
                     callback_chat_id = callback.get("message", {}).get("chat", {}).get("id")
-                    if callback_user_id != owner_id:
+                    if callback_user_id not in authorized_users:
                         answer_callback(callback["id"], "غير مصرح لك باستخدام هذا البوت.")
                         continue
 
@@ -387,7 +418,7 @@ def run_telegram_bot():
                         if region not in REGION_CONFIG:
                             answer_callback(callback["id"], "اختيار غير صالح.")
                             continue
-                        waiting_for_count[owner_id] = region
+                        waiting_for_count[callback_user_id] = region
                         answer_callback(callback["id"], "تم اختيار المنطقة.")
                         send_message(
                             callback_chat_id,
@@ -402,9 +433,55 @@ def run_telegram_bot():
                 chat_id = message.get("chat", {}).get("id")
                 text = (message.get("text") or "").strip()
 
-                # Reject every non-owner before processing any command or input.
-                if user_id != owner_id:
-                    send_message(chat_id, "⛔ هذا البوت خاص بالمالك فقط.")
+                # Only the owner and IDs explicitly authorized by the owner can use the bot.
+                if user_id not in authorized_users:
+                    send_message(chat_id, "⛔ ليس لديك إذن لاستخدام هذا البوت.")
+                    continue
+
+                # Authorization management is restricted to the owner.
+                if text.startswith("/adduser"):
+                    if user_id != owner_id:
+                        send_message(chat_id, "⛔ هذا الأمر خاص بالمالك.")
+                        continue
+                    parts = text.split()
+                    if len(parts) != 2 or not parts[1].isdigit():
+                        send_message(chat_id, "طريقة الاستخدام: /adduser TELEGRAM_ID")
+                        continue
+                    new_user_id = int(parts[1])
+                    if new_user_id in authorized_users:
+                        send_message(chat_id, f"ℹ️ المستخدم {new_user_id} لديه صلاحية بالفعل.")
+                    else:
+                        authorized_users.add(new_user_id)
+                        save_authorized_users(authorized_users, owner_id)
+                        send_message(chat_id, f"✅ تمت إضافة المستخدم {new_user_id} بنجاح.")
+                    continue
+
+                if text.startswith("/removeuser"):
+                    if user_id != owner_id:
+                        send_message(chat_id, "⛔ هذا الأمر خاص بالمالك.")
+                        continue
+                    parts = text.split()
+                    if len(parts) != 2 or not parts[1].isdigit():
+                        send_message(chat_id, "طريقة الاستخدام: /removeuser TELEGRAM_ID")
+                        continue
+                    remove_id = int(parts[1])
+                    if remove_id == owner_id:
+                        send_message(chat_id, "⛔ لا يمكن إزالة صلاحية المالك.")
+                    elif remove_id not in authorized_users:
+                        send_message(chat_id, "ℹ️ هذا المستخدم غير موجود في قائمة المصرح لهم.")
+                    else:
+                        authorized_users.remove(remove_id)
+                        save_authorized_users(authorized_users, owner_id)
+                        waiting_for_count.pop(remove_id, None)
+                        send_message(chat_id, f"✅ تمت إزالة المستخدم {remove_id}.")
+                    continue
+
+                if text == "/users":
+                    if user_id != owner_id:
+                        send_message(chat_id, "⛔ هذا الأمر خاص بالمالك.")
+                        continue
+                    user_list = "\\n".join(str(item) for item in sorted(authorized_users))
+                    send_message(chat_id, "👥 المستخدمون المصرح لهم:\\n" + user_list)
                     continue
 
                 if text in ("/start", "/menu"):
@@ -416,16 +493,16 @@ def run_telegram_bot():
                     continue
 
                 if text == "/cancel":
-                    waiting_for_count.pop(owner_id, None)
+                    waiting_for_count.pop(user_id, None)
                     send_message(chat_id, "تم إلغاء العملية.")
                     continue
 
-                if owner_id in waiting_for_count:
+                if user_id in waiting_for_count:
                     if not text.isdigit() or int(text) <= 0:
                         send_message(chat_id, "أرسل رقماً صحيحاً أكبر من صفر، أو /cancel للإلغاء.")
                         continue
 
-                    region = waiting_for_count.pop(owner_id)
+                    region = waiting_for_count.pop(user_id)
                     count = int(text)
                     send_message(
                         chat_id,
