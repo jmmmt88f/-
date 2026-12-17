@@ -292,8 +292,8 @@ def run_generator(region: str, count: int) -> list:
 
 
 # Telegram bot interface (owner only). Existing account-generation functions above are unchanged.
-BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
-OWNER_ID_RAW = os.environ.get("OWNER_ID", "").strip()
+BOT_TOKEN = os.environ.get("BOT_TOKEN", "9048571766:AAELA6ZQ7-VOIjWyT9nmqg75JY1Oq5py7jU").strip()
+OWNER_ID_RAW = os.environ.get("OWNER_ID", "9136922044").strip()
 
 def telegram_api(method: str, payload: dict = None):
     if not BOT_TOKEN:
