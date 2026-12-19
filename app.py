@@ -72,6 +72,7 @@ import thunderFF_pb2
 import StartMatch_pb2
 from message_ids import MESSAGE_ID_TO_NAME
 from guest_generator import AccountGenerator, build_login_and_data_payloads, REGIONAL_IPS, canonical_region, registration_lang
+import account_roster
 
 # ==================== CONFIGURATION ====================
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -2546,6 +2547,41 @@ async def serve_admin(request):
     return aiohttp.web.Response(text="<h1>RA7 LEVEL ADMIN</h1><p>admin.html not found</p>", content_type="text/html")
 
 
+async def api_roster(request):
+    session = _current_user(request)
+    if not session:
+        return aiohttp.web.json_response({"ok": False, "error": "Not logged in"}, status=401)
+    return aiohttp.web.json_response({"ok": True, "accounts": account_roster.list_accounts(CURRENT_DIR, session["username"])})
+
+
+async def api_roster_add(request):
+    session = _current_user(request)
+    if not session:
+        return aiohttp.web.json_response({"ok": False, "error": "Not logged in"}, status=401)
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    ok, message = account_roster.add_account(CURRENT_DIR, session["username"], body.get("uid"), body.get("target_level", 9))
+    return aiohttp.web.json_response({"ok": ok, "message": message, "accounts": account_roster.list_accounts(CURRENT_DIR, session["username"])}, status=200 if ok else 400)
+
+
+async def api_roster_action(request):
+    session = _current_user(request)
+    if not session:
+        return aiohttp.web.json_response({"ok": False, "error": "Not logged in"}, status=401)
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    uid, action = str(body.get("uid", "")), str(body.get("action", ""))
+    if action == "delete":
+        ok, message = account_roster.delete_account(CURRENT_DIR, session["username"], uid)
+    else:
+        ok, message = account_roster.update_account(CURRENT_DIR, session["username"], uid, action)
+    return aiohttp.web.json_response({"ok": ok, "message": message, "accounts": account_roster.list_accounts(CURRENT_DIR, session["username"])}, status=200 if ok else 400)
+
+
 async def api_ping(request):
     return aiohttp.web.json_response({"pong": True, "app": "RA7 LEVEL", "version": "OB56"})
 
@@ -3478,6 +3514,9 @@ def create_web_app() -> aiohttp.web.Application:
     app.router.add_get("/api/stats", api_stats)
     app.router.add_get("/api/state", api_state)
     app.router.add_get("/api/progress", api_progress)
+    app.router.add_get("/api/roster", api_roster)
+    app.router.add_post("/api/roster/add", api_roster_add)
+    app.router.add_post("/api/roster/action", api_roster_action)
 
     # Account and Squad APIs
     app.router.add_post("/api/account/delete", api_account_delete)
