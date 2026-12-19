@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>RA7 LEVEL — Panel</title>
+<meta name="claude:search" content="Control panel for RA7 LEVEL: add game accounts as ID:Password, pick a region, and watch each bot's level and EXP grow while it plays matches.">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+<style>
+:root{--bg:#070d1a;--card:#0e1730;--card2:#121e3d;--line:#1c2b52;--blue:#2d7cf0;--blue2:#58a6ff;--cy:#22d3ee;--green:#34d399;--red:#ff6b81;--amber:#fbbf24;--text:#eaf1ff;--dim:#8fb0e8}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{min-height:100%;background:radial-gradient(ellipse at 10% 0,rgba(45,124,240,.18),transparent 40%),radial-gradient(ellipse at 95% 15%,rgba(34,211,238,.09),transparent 35%),var(--bg);color:var(--text);font-family:Inter,Cairo,sans-serif;overflow-x:hidden}
+body{padding:0 0 40px}
+button,input,select,textarea{font:inherit;color:inherit}
+.top{position:sticky;top:0;z-index:50;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;background:rgba(7,13,26,.9);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand img{width:38px;height:38px;border-radius:10px;object-fit:cover;border:1px solid var(--blue)}
+.brand b{font-size:15px;letter-spacing:.6px}.brand b i{font-style:normal;color:var(--blue2)}
+.brand small{display:block;font-size:10px;color:var(--dim)}
+.acts{display:flex;align-items:center;gap:6px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border:1px solid var(--line);background:var(--card);border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+.pill i{color:var(--amber)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:9px 14px;border:1px solid var(--blue);background:linear-gradient(135deg,#2d7cf0,#1b57c4);border-radius:10px;font-weight:700;font-size:13px;cursor:pointer}
+.btn.ghost{background:transparent;border-color:var(--line);color:var(--dim)}
+.btn.sm{padding:6px 10px;font-size:11px;border-radius:8px}
+.btn.red{background:transparent;border-color:#5a2433;color:var(--red)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.wrap{max-width:980px;margin:0 auto;padding:14px}
+.notice{margin-bottom:12px;padding:10px 14px;border:1px solid #1d4f9c;background:rgba(45,124,240,.12);border-radius:12px;font-size:13px}
+.notice b{color:var(--blue2)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.stat{padding:12px;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.stat span{display:block;font-size:11px;color:var(--dim);margin-bottom:4px}
+.stat b{font-size:20px;font-weight:800}
+.stat.hl b{color:var(--cy)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px}
+.card h3{font-size:14px;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.card h3 i{color:var(--blue2)}
+.seg{display:flex;gap:6px;margin-bottom:12px}
+.seg button{flex:1;padding:9px;border:1px solid var(--line);background:var(--card2);border-radius:10px;font-weight:700;font-size:12px;cursor:pointer;color:var(--dim)}
+.seg button.on{border-color:var(--blue);color:#fff;background:rgba(45,124,240,.22)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.row>.f{flex:1;min-width:140px}
+label{display:block;font-size:11px;color:var(--dim);margin-bottom:5px}
+input,select,textarea{width:100%;padding:10px 12px;background:#0a1226;border:1px solid var(--line);border-radius:10px;font-size:13px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--blue)}
+textarea{min-height:92px;resize:vertical;font-family:ui-monospace,Menlo,monospace}
+.hint{font-size:11px;color:var(--dim);margin-top:6px}
+.hint.err{color:var(--red)}
+.bar{height:8px;border-radius:99px;background:#0a1226;overflow:hidden;margin-top:12px;display:none}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--blue),var(--cy));transition:width .4s}
+.prog{font-size:12px;color:var(--dim);margin-top:8px;display:none;white-space:pre-line}
+.squad{background:var(--card2);border:1px solid var(--line);border-radius:14px;margin-bottom:12px;overflow:hidden}
+.sq-h{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:11px 12px;border-bottom:1px solid var(--line)}
+.sq-h b{font-size:13px}.sq-h em{font-style:normal;color:var(--blue2);font-size:11px;margin-inline-start:6px}
+.sq-m{font-size:11px;color:var(--dim);margin-top:3px}.sq-m b{color:var(--text)}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12px;min-width:520px}
+th{font-size:10px;color:var(--dim);text-align:start;padding:8px 10px;font-weight:700;text-transform:uppercase}
+td{padding:8px 10px;border-top:1px solid var(--line);white-space:nowrap}
+.lv{font-weight:800;color:var(--cy)}.up{color:var(--green);font-weight:700}
+.chip{display:inline-block;padding:3px 9px;border-radius:99px;font-size:10px;font-weight:800}
+.c-ok{background:rgba(52,211,153,.14);color:var(--green)}.c-wait{background:rgba(251,191,36,.14);color:var(--amber)}.c-off{background:rgba(255,107,129,.14);color:var(--red)}.c-pause{background:rgba(143,176,232,.14);color:var(--dim)}
+.empty{text-align:center;padding:26px;color:var(--dim);font-size:13px}
+.logs{max-height:170px;overflow:auto;font:11px ui-monospace,Menlo,monospace;background:#060b17;border-radius:10px;padding:8px 10px;color:#9db8e6}
+.logs div{padding:1px 0}.logs .e{color:var(--red)}.logs .s{color:var(--green)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.hist{font-size:12px;color:var(--dim);max-height:140px;overflow:auto}.hist div{padding:6px 0;border-top:1px solid var(--line)}
+.msg{font-size:12px;margin-top:8px;min-height:16px}.msg.ok{color:var(--green)}.msg.er{color:var(--red)}
+#toast{position:fixed;bottom:18px;inset-inline:0;margin:auto;width:max-content;max-width:88vw;padding:10px 16px;background:#13213f;border:1px solid var(--blue);border-radius:12px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:99}
+#toast.show{opacity:1}
+.lang{padding:6px 11px;border:1.5px solid var(--cy);background:rgba(7,13,26,.9);color:var(--cy);font-weight:800;font-size:11px;border-radius:8px;cursor:pointer}
+html[dir=rtl] body{font-family:Cairo,Inter,sans-serif}
+@media(max-width:720px){.stats{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}.brand small{display:none}.pill{padding:6px 9px}}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="brand"><img src="../assets/emblem.png?v=4" alt=""><div><b>RA7 <i>LEVEL</i></b><small data-t="Level farming panel">Level farming panel</small></div></div>
+  <div class="acts">
+    <button class="lang" id="lang" type="button" aria-label="Language"></button>
+    <span class="pill"><i class="fa-solid fa-coins"></i><span id="cr">0</span></span>
+    <button class="btn ghost sm" type="button" onclick="logout()"><i class="fa-solid fa-right-from-bracket"></i></button>
+  </div>
+</div>
+
+<div class="wrap">
+  <div id="notices"></div>
+
+  <div class="stats">
+    <div class="stat"><span data-t="Bots online">Bots online</span><b id="s-on">0</b></div>
+    <div class="stat"><span data-t="Matches played">Matches played</span><b id="s-mt">0</b></div>
+    <div class="stat"><span data-t="EXP gained">EXP gained</span><b id="s-xp">0</b></div>
+    <div class="stat hl"><span data-t="Levels gained">Levels gained</span><b id="s-lv">0</b></div>
+  </div>
+
+  <div class="card">
+    <h3><i class="fa-solid fa-rocket"></i><span data-t="Start bots">Start bots</span></h3>
+    <div class="seg">
+      <button type="button" id="m-own" class="on" onclick="setMode('own')"><i class="fa-solid fa-id-card"></i> <span data-t="My accounts (ID:Pass)">My accounts (ID:Pass)</span></button>
+      <button type="button" id="m-gen" onclick="setMode('gen')"><i class="fa-solid fa-wand-magic-sparkles"></i> <span data-t="Generate accounts">Generate accounts</span></button>
+    </div>
+    <div class="row">
+      <div class="f" style="flex:0 0 180px"><label data-t="Region">Region</label>
+        <select id="region"><option value="BD">BD</option><option value="IND">IND</option><option value="ID">ID</option><option value="ME">ME</option><option value="PK">PK</option><option value="VN">VN</option><option value="TH">TH</option><option value="BR">BR</option><option value="NA">NA</option></select></div>
+      <div class="f" id="gen-box" style="display:none;flex:0 0 140px"><label data-t="Bots (1-4)">Bots (1-4)</label><input id="count" type="number" min="1" max="4" value="4"></div>
+    </div>
+    <div id="own-box" style="margin-top:12px"><label data-t="One account per line — UID:Password (max 4)">One account per line — UID:Password (max 4)</label>
+      <textarea id="own" placeholder="1234567890:password" oninput="hint()"></textarea><div class="hint" id="own-hint"></div></div>
+    <div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <button class="btn" id="go" type="button" onclick="launch()"><i class="fa-solid fa-play"></i><span id="go-t"></span></button>
+      <span class="hint" id="cost"></span>
+    </div>
+    <div class="bar" id="bar"><i id="bar-i"></i></div>
+    <div class="prog" id="prog"></div>
+  </div>
+
+  <div class="card">
+    <h3><i class="fa-solid fa-users"></i><span data-t="My squads">My squads</span></h3>
+    <div id="squads"><div class="empty" data-t="No bots running yet">No bots running yet</div></div>
+  </div>
+
+  <div class="two">
+    <div class="card"><h3><i class="fa-solid fa-ticket"></i><span data-t="Redeem code">Redeem code</span></h3>
+      <div class="row"><div class="f"><input id="code" placeholder="CODE"></div><button class="btn" type="button" onclick="redeem()" data-t="Redeem">Redeem</button></div><div class="msg" id="rd-m"></div></div>
+    <div class="card"><h3><i class="fa-solid fa-key"></i><span data-t="Change password">Change password</span></h3>
+      <input id="pw0" type="password" placeholder="Current" style="margin-bottom:8px"><input id="pw1" type="password" placeholder="New (min 4)" style="margin-bottom:8px">
+      <button class="btn" type="button" onclick="chpw()" data-t="Update">Update</button><div class="msg" id="pw-m"></div></div>
+  </div>
+
+  <div class="two">
+    <div class="card"><h3><i class="fa-solid fa-terminal"></i><span data-t="Live log">Live log</span></h3><div class="logs" id="logs"></div></div>
+    <div class="card"><h3><i class="fa-solid fa-clock-rotate-left"></i><span data-t="My launches">My launches</span></h3><div class="hist" id="hist"></div></div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+var AR={"Level farming panel":"لوحة رفع المستوى","Bots online":"بوتات متصلة","Matches played":"مباريات لُعبت","EXP gained":"خبرة مكتسبة","Levels gained":"مستويات مكتسبة","Start bots":"تشغيل البوتات","My accounts (ID:Pass)":"حساباتي (ID:Pass)","Generate accounts":"إنشاء حسابات","Region":"المنطقة","Bots (1-4)":"عدد البوتات (1-4)","One account per line — UID:Password (max 4)":"حساب في كل سطر — UID:Password (حد أقصى 4)","My squads":"فرقي","No bots running yet":"لا توجد بوتات تعمل بعد","Redeem code":"استخدام كود","Redeem":"تفعيل","Change password":"تغيير كلمة المرور","Update":"تحديث","Live log":"السجل المباشر","My launches":"عمليات التشغيل","Start":"ابدأ","credits":"رصيد","Nickname":"الاسم","Level":"المستوى","EXP":"الخبرة","Matches":"المباريات","Status":"الحالة","Pause / Run":"إيقاف / تشغيل","Restart":"إعادة تشغيل","Delete":"حذف","bots":"بوتات","live":"جارٍ","done":"منتهية","Add at least one account":"أضف حساباً واحداً على الأقل","Maximum 4 accounts":"الحد الأقصى 4 حسابات","Not enough credits":"الرصيد غير كافٍ","Started":"تم التشغيل","Delete this squad?":"حذف هذا الفريق؟","Done":"تم","own accounts":"حساباتي","generated":"مُنشأة"};
+var L=(function(){try{return localStorage.getItem("ra7_lang")||"en"}catch(e){return"en"}})();
+var mode="own",me={credits:0},busy=false,tmr=null;
+function T(k){return L==="ar"&&AR[k]?AR[k]:k}
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function num(n){return Number(n||0).toLocaleString()}
+function toast(m){var t=$("toast");t.textContent=m;t.className="show";clearTimeout(t._h);t._h=setTimeout(function(){t.className=""},2600)}
+async function api(u,b){var o=b===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)};var r=await fetch(u,o);if(r.status===401){location.href="/";throw new Error("auth")}return r.json()}
+function applyLang(){
+  document.documentElement.lang=L;document.documentElement.dir=L==="ar"?"rtl":"ltr";
+  document.querySelectorAll("[data-t]").forEach(function(e){e.textContent=T(e.getAttribute("data-t"))});
+  $("lang").textContent=L==="ar"?"English":"العربية";$("go-t").textContent=T("Start");hint();renderCache()}
+$("lang").onclick=function(){L=L==="ar"?"en":"ar";try{localStorage.setItem("ra7_lang",L)}catch(e){}applyLang()};
+function setMode(m){mode=m;$("m-own").className=m==="own"?"on":"";$("m-gen").className=m==="gen"?"on":"";$("own-box").style.display=m==="own"?"":"none";$("gen-box").style.display=m==="gen"?"":"none";hint()}
+function parseOwn(){
+  var lines=($("own").value||"").split(/\r?\n/).map(function(x){return x.trim()}).filter(Boolean),list=[],seen={};
+  for(var i=0;i<lines.length;i++){var m=lines[i].match(/^(\d{5,20})\s*[:|,;\s]\s*(\S+)$/);if(!m)return{list:[],error:"Line "+(i+1)+": UID:Password"};if(seen[m[1]])return{list:[],error:"Duplicate "+m[1]};seen[m[1]]=1;list.push({uid:m[1],password:m[2]})}
+  if(list.length>4)return{list:list,error:T("Maximum 4 accounts")};
+  return{list:list,error:list.length?"":T("Add at least one account")}}
+function need(){return mode==="own"?parseOwn().list.length:Math.max(1,Math.min(4,parseInt($("count").value)||4))}
+function hint(){
+  var r=parseOwn(),h=$("own-hint"),raw=($("own").value||"").trim();
+  h.textContent=raw&&r.error?r.error:(r.list.length?r.list.length+" ✓":"");h.className="hint"+(raw&&r.error?" err":"");
+  $("cost").textContent=need()+" "+T("credits");$("go").disabled=busy}
+$("count").oninput=hint;
+async function launch(){
+  var body={region:$("region").value};
+  if(mode==="own"){var r=parseOwn();if(r.error){toast(r.error);return}body.accounts=r.list}else body.count=need();
+  if(me.credits<need()){toast(T("Not enough credits"));return}
+  busy=true;$("go").disabled=true;
+  try{var d=await api("/api/user/start_guild",body);
+    if(!d.ok){toast(d.error||"Failed");busy=false;hint();return}
+    toast(T("Started"));$("own").value="";me.credits=d.credits_left;$("cr").textContent=num(d.credits_left);
+    $("bar").style.display="block";$("prog").style.display="block"
+  }catch(e){busy=false;hint()}
+  poll()}
+var cache={stats:null,teams:null};
+function chip(st,p){st=String(st||"").toUpperCase();if(p||st==="PAUSED")return'<span class="chip c-pause">PAUSED</span>';
+  if(/IN_MATCH|ONLINE/.test(st))return'<span class="chip c-ok">'+esc(st)+'</span>';
+  if(/SEARCH|TEAM|JOIN|CONNECT/.test(st))return'<span class="chip c-wait">'+esc(st)+'</span>';return'<span class="chip c-off">'+esc(st||"OFFLINE")+'</span>'}
+function renderCache(){if(cache.teams)renderTeams(cache.teams);if(cache.stats)renderStats(cache.stats)}
+function renderTeams(teams){
+  var box=$("squads");
+  if(!teams.length){box.innerHTML='<div class="empty">'+T("No bots running yet")+'</div>';return}
+  box.innerHTML=teams.map(function(t){
+    var g=esc(t.group_id),rows=(t.bots_live||[]).map(function(b){
+      var u=esc(b.uid);
+      return'<tr><td>'+esc(b.nickname)+'</td><td class="lv">'+esc(b.level)+(b.levels_gained?' <span class="up">+'+b.levels_gained+'</span>':'')+'</td><td>'+num(b.exp)+(b.gained_exp?' <span class="up">+'+num(b.gained_exp)+'</span>':'')+'</td><td>'+num(b.matches_played)+'</td><td>'+chip(b.status,b.is_paused)+'</td>'+
+      '<td><button class="btn ghost sm" data-u="'+u+'" data-a="p"><i class="fa-solid fa-pause"></i></button> <button class="btn ghost sm" data-u="'+u+'" data-a="r"><i class="fa-solid fa-rotate"></i></button></td></tr>'}).join("");
+    return'<div class="squad"><div class="sq-h"><div><b>#'+g+'</b><em>'+esc(t.region||"")+'</em><div class="sq-m"><b>'+(t.alive_bots||0)+'/'+(t.count||4)+'</b> '+T("bots")+' · <b>'+(t.active_matches||0)+'</b> '+T("live")+' · <b>'+(t.matches_played||0)+'</b> '+T("done")+' · '+T("Levels gained")+': <b class="up">+'+(t.levels_gained||0)+'</b></div></div>'+
+    '<div><button class="btn ghost sm" data-g="'+g+'" data-a="tp"><i class="fa-solid fa-pause"></i> '+T("Pause / Run")+'</button> <button class="btn ghost sm" data-g="'+g+'" data-a="tr"><i class="fa-solid fa-rotate"></i> '+T("Restart")+'</button> <button class="btn red sm" data-g="'+g+'" data-a="td"><i class="fa-solid fa-trash"></i></button></div></div>'+
+    '<div class="tw"><table><thead><tr><th>'+T("Nickname")+'</th><th>'+T("Level")+'</th><th>'+T("EXP")+'</th><th>'+T("Matches")+'</th><th>'+T("Status")+'</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div></div>'}).join("")}
+function renderStats(d){
+  $("s-on").textContent=num(d.total_online);$("s-mt").textContent=num(d.total_matches);$("s-xp").textContent=num(d.total_gained_exp);$("s-lv").textContent=num(d.total_levels_gained);
+  var meta=d.create_meta||{},active=!!d.creating;busy=active;$("go").disabled=active;
+  $("bar").style.display=$("prog").style.display=active?"block":"none";
+  if(active){var tot=meta.total||1;$("bar-i").style.width=Math.min(100,Math.round((meta.done||0)/tot*100))+"%";$("prog").textContent=(meta.stage_text||"")+"\n"+(d.create_progress||[]).slice(-3).join("\n")}
+  $("logs").innerHTML=(d.logs||[]).slice(-60).map(function(l){var c=l.level==="error"?"e":l.level==="success"?"s":"";return'<div class="'+c+'">'+esc(l.time)+' '+esc(l.message)+'</div>'}).join("");
+  var lg=$("logs");lg.scrollTop=lg.scrollHeight}
+async function poll(){
+  try{var s=await api("/api/stats"),t=await api("/api/teams");cache.stats=s;cache.teams=t.teams||[];renderStats(s);renderTeams(cache.teams)}catch(e){}
+  clearTimeout(tmr);tmr=setTimeout(poll,busy?1500:4000)}
+document.addEventListener("click",async function(e){
+  var b=e.target.closest("button[data-a]");if(!b)return;var a=b.dataset.a;
+  try{
+    if(a==="p")await api("/api/account/pause",{uid:b.dataset.u});
+    else if(a==="r")await api("/api/account/restart",{uid:b.dataset.u});
+    else if(a==="tp")await api("/api/team/action",{group_id:b.dataset.g,action:"toggle_pause"});
+    else if(a==="tr")await api("/api/team/action",{group_id:b.dataset.g,action:"restart"});
+    else if(a==="td"){if(!confirm(T("Delete this squad?")))return;await api("/api/team/delete",{group_id:b.dataset.g})}
+    toast(T("Done"));poll()}catch(x){}});
+async function redeem(){var m=$("rd-m"),c=$("code").value.trim().toUpperCase();if(!c)return;
+  var d=await api("/api/user/redeem",{code:c});m.className="msg "+(d.ok?"ok":"er");
+  if(d.ok){m.textContent="+"+d.credits_added+" → "+d.new_balance;me.credits=d.new_balance;$("cr").textContent=num(d.new_balance);$("code").value="";hint()}else m.textContent=d.error||"Error"}
+async function chpw(){var m=$("pw-m"),o=$("pw0").value,n=$("pw1").value;if(!o||n.length<4){m.className="msg er";m.textContent="≥ 4";return}
+  var d=await api("/api/user/change_password",{old_password:o,new_password:n});m.className="msg "+(d.ok?"ok":"er");m.textContent=d.ok?"✓":(d.error||"Error");if(d.ok){$("pw0").value=$("pw1").value=""}}
+async function logout(){try{await fetch("/api/auth/logout",{method:"POST"})}catch(e){}location.href="/"}
+async function boot(){
+  try{var d=await api("/api/auth/me");if(!d.ok){location.href="/";return}me=d;$("cr").textContent=num(d.credits)}catch(e){return}
+  try{var n=await api("/api/notices");$("notices").innerHTML=(n.notices||[]).map(function(x){return'<div class="notice"><b>'+esc(x.title)+'</b> — '+esc(x.message)+'</div>'}).join("")}catch(e){}
+  try{var h=await api("/api/user/history");$("hist").innerHTML=(h.history||[]).map(function(x){return'<div>'+new Date((x.at||0)*1000).toLocaleString()+' · '+esc(x.region)+' · '+esc(x.count)+' · '+T(x.mode==="own"?"own accounts":"generated")+'</div>'}).join("")||'<div>—</div>'}catch(e){}
+  applyLang();poll()}
+boot();
+</script>
+</body>
+</html>
