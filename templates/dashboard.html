@@ -116,6 +116,17 @@ html[dir=rtl] body{font-family:Cairo,Inter,sans-serif}
     <div class="prog" id="prog"></div>
   </div>
 
+  <div class="card" id="roster-card">
+    <h3><i class="fa-solid fa-address-book"></i> Saved account roster</h3>
+    <p class="hint" style="margin-bottom:10px">Organize IDs into squads of four. This is an administrative list only; it does not log in, launch, or control game accounts. Passwords are deliberately not stored.</p>
+    <div class="row" style="align-items:end">
+      <div class="f" style="flex:1"><label>Account ID</label><input id="roster-uid" inputmode="numeric" autocomplete="off" placeholder="1234567890"></div>
+      <div class="f" style="flex:0 0 130px"><label>Approval level</label><input id="roster-level" type="number" min="2" max="100" value="9"></div>
+      <button class="btn" type="button" onclick="rosterAdd()"><i class="fa-solid fa-plus"></i> Add ID</button>
+    </div>
+    <div id="roster-list" class="hist" style="margin-top:12px">Loading…</div>
+  </div>
+
   <div class="card">
     <h3><i class="fa-solid fa-users"></i><span data-t="My squads">My squads</span></h3>
     <div id="squads"><div class="empty" data-t="No bots running yet">No bots running yet</div></div>
@@ -197,6 +208,22 @@ function renderStats(d){
   if(active){var tot=meta.total||1;$("bar-i").style.width=Math.min(100,Math.round((meta.done||0)/tot*100))+"%";$("prog").textContent=(meta.stage_text||"")+"\n"+(d.create_progress||[]).slice(-3).join("\n")}
   $("logs").innerHTML=(d.logs||[]).slice(-60).map(function(l){var c=l.level==="error"?"e":l.level==="success"?"s":"";return'<div class="'+c+'">'+esc(l.time)+' '+esc(l.message)+'</div>'}).join("");
   var lg=$("logs");lg.scrollTop=lg.scrollHeight}
+async function rosterLoad(){
+  try{var d=await api("/api/roster");renderRoster(d.accounts||[])}catch(e){$("roster-list").textContent="Could not load saved IDs"}}
+function renderRoster(rows){
+  var box=$("roster-list");
+  if(!rows.length){box.innerHTML='<div class="empty">No saved IDs yet</div>';return}
+  var html='';
+  for(var i=0;i<rows.length;i+=4){
+    var squad=rows.slice(i,i+4);
+    html+='<div class="squad" style="margin-bottom:10px"><div class="sq-h"><b>Roster squad '+(Math.floor(i/4)+1)+'</b><span class="hint">'+squad.length+'/4 IDs</span></div><div class="tw"><table><thead><tr><th>ID</th><th>Target</th><th>Status</th><th>Owner action</th></tr></thead><tbody>';
+    squad.forEach(function(a){var u=esc(a.uid),st=esc(a.status||'waiting');html+='<tr><td>'+u+'</td><td>'+esc(a.target_level)+'</td><td>'+st+'</td><td><button class="btn ghost sm" onclick="rosterAction(\''+u+'\',\'reached\')">Reached</button> <button class="btn ghost sm" onclick="rosterAction(\''+u+'\',\'approve\')">Approve</button> <button class="btn red sm" onclick="rosterAction(\''+u+'\',\'delete\')">Remove</button></td></tr>'});
+    html+='</tbody></table></div></div>';
+  }
+  box.innerHTML=html;
+}
+async function rosterAdd(){var uid=$("roster-uid").value.trim(),target_level=parseInt($("roster-level").value)||9;if(!uid){toast("Enter an account ID");return}try{var d=await api("/api/roster/add",{uid:uid,target_level:target_level});if(!d.ok){toast(d.message||"Could not add ID");return}$("roster-uid").value="";renderRoster(d.accounts||[]);toast(d.message||"Added")}catch(e){}}
+async function rosterAction(uid,action){try{var d=await api("/api/roster/action",{uid:uid,action:action});if(d.ok){renderRoster(d.accounts||[]);toast(d.message||"Updated")}else toast(d.message||"Action failed")}catch(e){}}
 async function poll(){
   try{var s=await api("/api/stats"),t=await api("/api/teams");cache.stats=s;cache.teams=t.teams||[];renderStats(s);renderTeams(cache.teams)}catch(e){}
   clearTimeout(tmr);tmr=setTimeout(poll,busy?1500:4000)}
@@ -219,7 +246,7 @@ async function boot(){
   try{var d=await api("/api/auth/me");if(!d.ok){location.href="/";return}me=d;$("cr").textContent=num(d.credits)}catch(e){return}
   try{var n=await api("/api/notices");$("notices").innerHTML=(n.notices||[]).map(function(x){return'<div class="notice"><b>'+esc(x.title)+'</b> — '+esc(x.message)+'</div>'}).join("")}catch(e){}
   try{var h=await api("/api/user/history");$("hist").innerHTML=(h.history||[]).map(function(x){return'<div>'+new Date((x.at||0)*1000).toLocaleString()+' · '+esc(x.region)+' · '+esc(x.count)+' · '+T(x.mode==="own"?"own accounts":"generated")+'</div>'}).join("")||'<div>—</div>'}catch(e){}
-  applyLang();poll()}
+  applyLang();rosterLoad();poll()}
 boot();
 </script>
 </body>
